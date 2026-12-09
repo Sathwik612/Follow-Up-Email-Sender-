@@ -1,0 +1,6 @@
+#,Status,Notes,FirstName,Landed School,District,Email,Product,Quote #,Subject,Preheader,Email HTML (paste into Brevo)
+1,,note,Asha,Lincoln High,D1,asha@example.com,Pro,Q-10432,Your Lincoln quote,Quick preview text,"<p>Hi Asha,</p><p>Here is your <b>quote</b>.</p>"
+2,Sent,,Ben,Riverside,D2,ben@example.com,Lite,20099,Riverside quote,Preheader two,<p>Hello Ben</p>
+3,,,Cara,Hillside,D3,cara@example.com,Pro,30500,Hillside quote,,<div>Hey Cara</div>
+4,,,Dan,Oakwood,D4,dan@example.com,Pro,99999,Missing quote,,<p>No file for Dan</p>
+5,,,Eve,NoEmail,D5,,Pro,10432,No recipient,,<p>skip me</p>

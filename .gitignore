@@ -1,0 +1,25 @@
+# Secrets: never commit
+config.json
+*.local.json
+
+# Your data: real lead CSVs, logs, quote PDFs (keeps *.example.csv)
+*.csv
+!*.example.csv
+*.pdf
+attachments/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

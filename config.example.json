@@ -1,0 +1,43 @@
+{
+  "_comment": "Copy to config.json and fill in your 3 accounts. Pick one per run with --account NAME (the name is the key: account1, account2, account3). If all 3 mailboxes are on the same SGVPS server, host/port are the same and only username/password/from differ.",
+
+  "accounts": {
+    "account1": {
+      "label": "Account 1",
+      "smtp": { "host": "mail.yourdomain.com", "port": 465, "security": "ssl",
+                "username": "one@yourdomain.com", "password": "PASSWORD_1" },
+      "imap": { "host": "mail.yourdomain.com", "port": 993,
+                "username": "one@yourdomain.com", "password": "PASSWORD_1",
+                "sent_folder": "auto" },
+      "from":  { "name": "Your Name", "email": "one@yourdomain.com", "reply_to": "" }
+    },
+
+    "account2": {
+      "label": "Account 2",
+      "smtp": { "host": "mail.yourdomain.com", "port": 465, "security": "ssl",
+                "username": "two@yourdomain.com", "password": "PASSWORD_2" },
+      "imap": { "host": "mail.yourdomain.com", "port": 993,
+                "username": "two@yourdomain.com", "password": "PASSWORD_2",
+                "sent_folder": "auto" },
+      "from":  { "name": "Your Name", "email": "two@yourdomain.com", "reply_to": "" }
+    },
+
+    "account3": {
+      "label": "Account 3",
+      "smtp": { "host": "mail.yourdomain.com", "port": 465, "security": "ssl",
+                "username": "three@yourdomain.com", "password": "PASSWORD_3" },
+      "imap": { "host": "mail.yourdomain.com", "port": 993,
+                "username": "three@yourdomain.com", "password": "PASSWORD_3",
+                "sent_folder": "auto" },
+      "from":  { "name": "Your Name", "email": "three@yourdomain.com", "reply_to": "" }
+    }
+  },
+
+  "default_account": "account1",
+
+  "downloads_dir": "~/Downloads",
+  "search_subfolders": true,
+  "require_quote": true,
+  "inject_preheader": true,
+  "save_to_sent": true
+}
