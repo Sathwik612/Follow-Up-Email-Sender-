@@ -27,6 +27,7 @@ Examples:
 import argparse
 import csv
 import html as html_mod
+import io
 import imaplib
 import mimetypes
 import os
@@ -366,10 +367,26 @@ class Mailer:
 # --------------------------------------------------------------------------- #
 
 def read_rows(csv_path):
-    with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
-        headers = reader.fieldnames or []
-        rows = list(reader)
+    """Read the CSV no matter how it was saved (UTF-8, UTF-8 BOM, UTF-16, or
+    Windows-1252 / ANSI from Excel). Never crashes on a stray byte."""
+    with open(csv_path, "rb") as f:
+        raw = f.read()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):          # UTF-16 byte-order mark
+        text = raw.decode("utf-16")
+    else:
+        text = None
+        for enc in ("utf-8-sig", "cp1252", "latin-1"):
+            try:
+                text = raw.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:                                # last resort, can't fail
+            text = raw.decode("latin-1", errors="replace")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    reader = csv.DictReader(io.StringIO(text))
+    headers = reader.fieldnames or []
+    rows = list(reader)
     return headers, rows
 
 
