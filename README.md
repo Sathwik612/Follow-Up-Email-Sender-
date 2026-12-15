@@ -86,6 +86,8 @@ matched. Add `--send` when the preview looks right. (You can also set
 | `--account NAME`    | which account to send from (`account1`/`2`/`3`, or its email) |
 | `--list-accounts`   | show the accounts in your config                           |
 | `--send`            | actually send (otherwise dry run)                          |
+| `--send-missing`    | send no-file rows without attachment, no prompt            |
+| `--skip-missing`    | skip no-file rows, no prompt                               |
 | `--row N`           | process only row N (1-based) — great for a first test      |
 | `--limit N`         | process at most N rows                                      |
 | `--status TEXT`     | only rows whose `Status` contains TEXT                     |
@@ -104,9 +106,20 @@ script looks in Downloads for a file whose name contains it — so
 match a number sitting inside a longer number). Subfolders are searched too.
 
 - If several files match, it prefers a PDF, then the most recently modified.
-- If **no** file matches, that row is **skipped** (not sent) and logged — so no
-  lead goes out without its quote. To send anyway, set `"require_quote": false`
-  in `config.json`.
+- If **no** file matches: the first time it happens in a run, the script **asks
+  you once** — "send this and every other no-file email in this run without an
+  attachment? [y/N]". Your answer applies to the whole run (i.e. once per
+  account, since you run one account at a time):
+  - **y** → every no-file lead in that run is sent **without** an attachment, and
+    leads that *do* have a file still get it attached.
+  - **n** (default) → no-file leads are skipped and logged, as before.
+
+  To answer up front without the prompt, pass `--send-missing` or
+  `--skip-missing`. In a dry run the prompt doesn't appear — no-file rows show as
+  `ASK`, and the summary tells you how many you'll be asked about on `--send`.
+  Headless/scheduled runs (no terminal) default to skipping; use `--send-missing`
+  there if you want them sent. Setting `"require_quote": false` in `config.json`
+  makes `--send-missing` the permanent default.
 
 ## Config reference
 
