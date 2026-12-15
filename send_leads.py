@@ -413,7 +413,37 @@ def test_connection(cfg):
         print(f"  FAILED: {e}")
 
 
-def run(cfg, csv_path, do_send, only_row, limit, only_status, skip_sent):
+def decide_missing(state, n, name, email, quote, do_send, missing_mode):
+    """Whether to send a row that has no attachment.
+    Returns True (send without attachment), False (skip), or None (dry run,
+    undecided — caller marks it 'ASK'). In 'ask' mode it prompts at most once
+    per run and reuses that answer for every later no-file row."""
+    if missing_mode == "send":
+        return True
+    if missing_mode == "skip":
+        return False
+    if state["answer"] is not None:          # already decided this run
+        return state["answer"]
+    if not do_send:                          # dry run: never prompt
+        return None
+    if not sys.stdin.isatty():               # headless/scheduled: safe default
+        print("  (no quote file and not an interactive terminal — skipping these; "
+              "use --send-missing to send them without attachment)")
+        state["answer"] = False
+        return False
+    print(f"\n  ! Row {n}: {name} <{email}> (Quote {quote}) has no quote file in Downloads.")
+    try:
+        ans = input("    Send this AND every other no-file email in THIS run "
+                    "without an attachment? [y/N]: ").strip().lower()
+    except EOFError:
+        ans = ""
+    state["answer"] = ans in ("y", "yes")
+    print("    -> " + ("sending no-file emails WITHOUT attachment for this run"
+                       if state["answer"] else "skipping no-file emails for this run") + "\n")
+    return state["answer"]
+
+
+def run(cfg, csv_path, do_send, only_row, limit, only_status, skip_sent, missing_mode):
     headers, rows = read_rows(csv_path)
     cols = resolve_columns(headers)
 
@@ -423,7 +453,6 @@ def run(cfg, csv_path, do_send, only_row, limit, only_status, skip_sent):
 
     dl = cfg.get("downloads_dir", "~/Downloads")
     recursive = cfg.get("search_subfolders", True)
-    require_quote = cfg.get("require_quote", True)
 
     def cell(row, key):
         col = cols.get(key)
@@ -432,6 +461,7 @@ def run(cfg, csv_path, do_send, only_row, limit, only_status, skip_sent):
     log = []
     mailer = None
     processed = 0
+    state = {"answer": None}     # the once-per-run "send without attachment?" decision
     try:
         for n, row in enumerate(rows, 1):
             if only_row and n != only_row:
@@ -457,15 +487,23 @@ def run(cfg, csv_path, do_send, only_row, limit, only_status, skip_sent):
             att_path, all_matches = find_quote_file(quote, dl, recursive) if quote else (None, [])
             att_name = os.path.basename(att_path) if att_path else ""
             att_note = ""
-            if quote and not att_path:
-                att_note = f"no file in Downloads for Quote # {quote}"
-                if require_quote:
-                    log.append((n, email, quote, "", "skip", att_note))
-                    print(f"[row {n}] SKIP — {att_note}  ({name} <{email}>)");  continue
+
+            if att_path is None:
+                reason = (f"no file in Downloads for Quote # {quote}" if quote
+                          else "no Quote # in row")
+                dec = decide_missing(state, n, name, email, quote or "—", do_send, missing_mode)
+                if dec is None:          # dry run, ask mode: would prompt on --send
+                    print(f"[row {n}] ASK  {name} <{email}>  quote={quote or '—'}  "
+                          f"[{reason} — will ask on --send]")
+                    log.append((n, email, quote, "", "ask", reason))
+                    continue
+                if dec is False:
+                    print(f"[row {n}] SKIP — {reason}  ({name} <{email}>)")
+                    log.append((n, email, quote, "", "skip", reason))
+                    continue
+                att_note = f"{reason} — sending WITHOUT attachment"
             elif len(all_matches) > 1:
                 att_note = f"{len(all_matches)} matches, using {att_name}"
-            elif not quote:
-                att_note = "no Quote # — sending without attachment"
 
             processed += 1
             desc = f"{name} <{email}>  subj={subject!r}  quote={quote or '—'}  file={att_name or '—'}"
@@ -503,11 +541,13 @@ def run(cfg, csv_path, do_send, only_row, limit, only_status, skip_sent):
     sent = sum(1 for r in log if r[4] == "sent")
     fail = sum(1 for r in log if r[4] == "fail")
     skip = sum(1 for r in log if r[4] == "skip")
+    asked = sum(1 for r in log if r[4] == "ask")
     print("\n" + "-" * 52)
     if do_send:
         print(f"sent: {sent}   failed: {fail}   skipped: {skip}")
     else:
-        print(f"DRY RUN — would send: {processed}   skipped: {skip}   (add --send to send)")
+        extra = f"   no-file (will ask on --send): {asked}" if asked else ""
+        print(f"DRY RUN — would send: {processed}   skipped: {skip}{extra}   (add --send to send)")
     print(f"log written to: {log_path}")
     return 1 if fail else 0
 
@@ -521,6 +561,10 @@ def main():
     ap.add_argument("--limit", type=int, help="process at most N rows")
     ap.add_argument("--status", help="only rows whose Status contains this text")
     ap.add_argument("--skip-sent", action="store_true", help="skip rows whose Status is sent/done/complete")
+    ap.add_argument("--send-missing", action="store_true",
+                    help="send rows with no quote file, without attachment (no prompt)")
+    ap.add_argument("--skip-missing", action="store_true",
+                    help="skip rows with no quote file (no prompt)")
     ap.add_argument("--account", help="which configured account to send from (see --list-accounts)")
     ap.add_argument("--list-accounts", action="store_true", help="show the accounts in your config")
     ap.add_argument("--test-connection", action="store_true")
@@ -555,10 +599,23 @@ def main():
     if not os.path.exists(args.csv):
         sys.exit(f"ERROR: CSV not found: {args.csv}")
 
+    if args.send_missing and args.skip_missing:
+        sys.exit("ERROR: use only one of --send-missing / --skip-missing")
+
     eff, label = resolve_account(cfg, args.account)
+    if args.send_missing:
+        missing_mode = "send"
+    elif args.skip_missing:
+        missing_mode = "skip"
+    elif not eff.get("require_quote", True):   # config says a quote isn't required
+        missing_mode = "send"
+    else:
+        missing_mode = "ask"                   # default: ask once per run
+
     mode = "SEND" if args.send else "DRY RUN"
     print(f"[{mode}]  account: {label}   csv: {args.csv}\n")
-    sys.exit(run(eff, args.csv, args.send, args.row, args.limit, args.status, args.skip_sent))
+    sys.exit(run(eff, args.csv, args.send, args.row, args.limit,
+                 args.status, args.skip_sent, missing_mode))
 
 
 if __name__ == "__main__":
